@@ -1,4 +1,5 @@
 # app.py
+import altair as alt
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -110,23 +111,28 @@ with colB:
     by_hour = dff["local_start"].dt.hour.value_counts().sort_index()
     st.bar_chart(by_hour)
 
-# ===== 6) Heatmap (Day of Week × Hour) via styled table =====
+# ===== 6) Heatmap: Day of Week × Hour (Altair) =====
 st.subheader("🔥 Demand Heatmap (Day × Hour)")
 tmp = dff.copy()
 tmp["Hour"] = tmp["local_start"].dt.hour
 tmp["Day"] = tmp["local_start"].dt.day_name()
+
 order_days = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]
-heat = (
-    tmp.groupby(["Day","Hour"])
-       .size()
-       .unstack(fill_value=0)
-       .reindex(order_days)
-       .rename_axis(index=None, columns=None)
-)
-st.dataframe(
-    heat.style.background_gradient(cmap="Blues"),
-    use_container_width=True
-)
+tmp["Day"] = pd.Categorical(tmp["Day"], categories=order_days, ordered=True)
+
+heat = tmp.groupby(["Day","Hour"]).size().reset_index(name="Sessions")
+
+if heat.empty:
+    st.info("No data to plot for the current filters.")
+else:
+    chart = alt.Chart(heat).mark_rect().encode(
+        x=alt.X("Hour:O", title="Hour of Day"),
+        y=alt.Y("Day:O", title="Day of Week", sort=order_days),
+        color=alt.Color("Sessions:Q", scale=alt.Scale(scheme="blues")),
+        tooltip=["Day", "Hour", "Sessions"]
+    ).properties(height=260)
+    st.altair_chart(chart, use_container_width=True)
+
 
 # ===== 7) Map view =====
 st.subheader("🗺️ Station Map")
@@ -147,6 +153,7 @@ else:
 
 st.divider()
 st.caption("Tip: Use the sidebar to filter by date and stations. Export charts via the built-in menu.")
+
 
 
 
